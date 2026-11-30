@@ -80,9 +80,12 @@ working foundation:
 Authentication & Authorization
             ↓
 Profile & Account
-
             ↓
-Notification YOU ARE HERE :)
+Notification
+            ↓
+Production Architecture
+            ↓
+Modular Monolith → Microservices YOU ARE HERE :)
             ↓
 Habit Management
             ↓
@@ -97,10 +100,6 @@ Admin / Backoffice
 Import / Export
             ↓
 Search
-            ↓
-Production Architecture
-            ↓
-Modular Monolith → Microservices
 
 Future areas include payment idempotency and reconciliation,
 subscription state management, asynchronous imports, event-driven search,

@@ -33,6 +33,7 @@ public class RequestHeaderFilter implements GlobalFilter, Ordered {
     }
 
     private ServerWebExchange withUserId(ServerWebExchange exchange, Jwt token) {
+        if(token == null) return exchange;
         if(token.getSubject() == null) return exchange;
         String roles = token.getClaimAsString("roles");
 

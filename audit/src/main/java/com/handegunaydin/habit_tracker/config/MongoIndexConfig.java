@@ -5,11 +5,13 @@ import jakarta.annotation.PostConstruct;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.mongodb.config.EnableMongoAuditing;
 import org.springframework.data.mongodb.core.MongoTemplate;
 import org.springframework.data.mongodb.core.index.Index;
 
 @Configuration
 @RequiredArgsConstructor
+@EnableMongoAuditing
 public class MongoIndexConfig {
     private final MongoTemplate mongoTemplate;
 
