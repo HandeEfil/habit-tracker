@@ -8,6 +8,9 @@ resources:
   - 06-app.yaml
   - 07-kafka-ui.yaml
   - 08-notification.yaml
+  - 09-auth.yaml
+  - 10-audit.yaml
+  - 11-gateway.yaml
 secretGenerator:
   - name: postgres-secret
     envs:

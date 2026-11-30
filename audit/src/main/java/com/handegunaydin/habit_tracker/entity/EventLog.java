@@ -1,6 +1,5 @@
 package com.handegunaydin.habit_tracker.entity;
 
-import com.handegunaydin.habit_tracker.document.BaseDocument;
 import com.handegunaydin.habit_tracker.enums.SecurityEventType;
 import lombok.Getter;
 import lombok.Setter;
