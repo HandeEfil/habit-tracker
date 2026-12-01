@@ -5,7 +5,6 @@ resources:
   - 03-mongo.yaml
   - 04-redis.yaml
   - 05-kafka.yaml
-  - 06-app.yaml
   - 07-kafka-ui.yaml
   - 08-notification.yaml
   - 09-auth.yaml

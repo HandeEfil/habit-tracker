@@ -7,11 +7,8 @@ import com.handegunaydin.habit_tracker.repository.SecurityEventRepository;
 import com.handegunaydin.habit_tracker.service.ChangeDetector;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 @Component
@@ -24,9 +21,7 @@ public class SecurityEventListener {
     private final ChangeDetector changeDetector;
     private final ObjectMapper objectMapper;
 
-    @Async
-    @EventListener
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @KafkaListener(topics = "${audit.log.event.topicId}", groupId = "${audit.log.event.groupId}")
     public void handle(SecurityEvent securityEvent) {
         try {
             EventLog entity = eventLogMapper.toEntity(securityEvent);

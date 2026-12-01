@@ -27,8 +27,8 @@ public class RequestHeaderFilter implements GlobalFilter, Ordered {
                 .map(ctx -> ctx.getAuthentication())
                 .filter(auth -> auth instanceof JwtAuthenticationToken)
                 .map(auth -> ((JwtAuthenticationToken) auth).getToken())
-                .map(token -> withUserId(exchange,token))
-                .switchIfEmpty(Mono.fromSupplier(() -> withUserId(exchange, null)))
+                .map(token -> withUserId(mutatedExchange,token))
+                .switchIfEmpty(Mono.fromSupplier(() -> withUserId(mutatedExchange, null)))
                 .flatMap(chain::filter);
     }
 
