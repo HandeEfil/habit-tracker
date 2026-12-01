@@ -25,6 +25,8 @@ spec:
           env:
             - name: SPRING_MONGODB_URI
               value: mongodb://mongo:27017/audit
+            - name: SPRING_KAFKA_BOOTSTRAP_SERVERS
+              value: kafka:9092
 
           readinessProbe:
             tcpSocket:

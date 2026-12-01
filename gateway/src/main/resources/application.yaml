@@ -10,13 +10,26 @@ spring:
         webflux:
           routes:
             - id: auth
-              uri: http://localhost:8083
+              uri: http://auth:8084
               predicates:
                 - Path=/api/auth/**
             - id: notifications
-              uri: http://localhost:8082
+              uri: http://notification:8082
               predicates:
                 - Path=/notifications/**
+            - id: auth-docs
+              uri: http://auth:8084
+              predicates:
+                - Path=/docs/auth/**
+              filters:
+                - RewritePath=/docs/auth/(?<segment>.*), /$\{segment}
+
+
+springdoc:
+  swagger-ui:
+    urls:
+      - name: auth
+        url: /docs/auth/v3/api-docs
 
 management:
   endpoints:
