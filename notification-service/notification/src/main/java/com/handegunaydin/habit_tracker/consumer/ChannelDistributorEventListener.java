@@ -24,7 +24,7 @@ public class ChannelDistributorEventListener {
     @KafkaListener(topics = "${channel.distributor.event.topicId}", groupId = "${channel.distributor.event.groupId}")
     public void consumeChannelsToBeInform(ChannelDistributorDomainEvent channelDistributorDomainEvent) {
         List<NotificationChannelType> channels = channelDistributorDomainEvent.allowedChannels();
-        List<NotificationChannelType> allowedChannelsToTrigger = notificationChannelRepository.findNotificationChannelByEventTypeAndAllowedChannel(channelDistributorDomainEvent.notificationType(), channels);
+        List<NotificationChannelType> allowedChannelsToTrigger = notificationChannelRepository.findNotificationChannelByEventTypeAndAllowedChannel(channelDistributorDomainEvent.eventData().getEventNotificationType(), channels);
         if (CollectionUtils.isEmpty(allowedChannelsToTrigger)) {
             return;
         }

@@ -8,7 +8,6 @@ import java.util.UUID;
 
 public record ChannelDistributorDomainEvent<T extends DomainEvent>(
         List<NotificationChannelType> allowedChannels,
-        NotificationType notificationType,
         T eventData,
         UUID event_id
 
@@ -16,7 +15,7 @@ public record ChannelDistributorDomainEvent<T extends DomainEvent>(
 
     @Override
     public NotificationType getEventNotificationType() {
-        return notificationType;
+        return eventData != null ? eventData.getEventNotificationType() : null;
     }
 
     @Override

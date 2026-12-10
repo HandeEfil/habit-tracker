@@ -55,7 +55,6 @@ public class DefaultLoginAttemptService implements LoginAttemptService {
             if (maxAttempt <= attempt) {
                 logUserLock(user);
                 channelDistributorEventProducer.publishChannelDistributorEvent(new ChannelDistributorDomainEvent(user.getAllowedChannels(),
-                        NotificationType.FAILED_LOGIN,
                         new UserFailedLoginAttemptEvent(user.getName(),
                                 user.getMail(),
                                 NotificationType.FAILED_LOGIN,

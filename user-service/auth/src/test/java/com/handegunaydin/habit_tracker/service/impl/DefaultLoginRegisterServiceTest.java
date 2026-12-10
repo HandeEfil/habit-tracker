@@ -8,24 +8,20 @@ import com.handegunaydin.habit_tracker.exception.EmailAlreadyExistsException;
 import com.handegunaydin.habit_tracker.exception.UserBlockedException;
 import com.handegunaydin.habit_tracker.jwt.JwtService;
 import com.handegunaydin.habit_tracker.mapper.UserMapper;
-import com.handegunaydin.habit_tracker.producer.AuditLogEventProducer;
 import com.handegunaydin.habit_tracker.repository.RefreshTokenRepository;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
 import com.handegunaydin.habit_tracker.service.AuthService;
-import com.handegunaydin.habit_tracker.service.ChannelDistributorEventProducer;
 import com.handegunaydin.habit_tracker.service.LoginAttemptService;
+import com.handegunaydin.habit_tracker.service.OutboxService;
 import com.handegunaydin.habit_tracker.service.RedisTokenService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -59,17 +55,12 @@ public class DefaultLoginRegisterServiceTest {
     @Mock
     private RedisTokenService redisTokenService;
     @Mock
-    private AuditLogEventProducer auditLogEventProducer;
-    @Mock
-    ChannelDistributorEventProducer channelDistributorEventProducer;
+    private OutboxService outboxService;
 
     @InjectMocks
     private DefaultLoginRegisterService loginRegisterService;
 
-    @BeforeEach
-    void setUp() {
-        ReflectionTestUtils.setField(auditLogEventProducer,"topic","test-topic");
-    }
+
     // Register tests
     @Test
     void shouldThrowException_whenEmailAlreadyExists() {
@@ -123,11 +114,11 @@ public class DefaultLoginRegisterServiceTest {
         when(userMapper.toResponse(any(User.class))).thenReturn(new UserRegisterResponseDTO("Test",
                 "test@test.com",
                 "5555555555", LocalDate.now().minusYears(18)));
-        ArgumentCaptor<ChannelDistributorDomainEvent> captor = ArgumentCaptor.forClass(ChannelDistributorDomainEvent.class);
+        ArgumentCaptor<DomainEvent> captor = ArgumentCaptor.forClass(DomainEvent.class);
         loginRegisterService.register(userRegisterDTO);
 
-        verify(channelDistributorEventProducer).publishChannelDistributorEvent(captor.capture());
-        ChannelDistributorDomainEvent value = captor.getValue();
+        verify(outboxService).createOutboxEvent(captor.capture());
+        DomainEvent value = captor.getValue();
         assertEquals(NotificationType.WELCOME, value.getEventNotificationType());
     }
 
@@ -201,7 +192,7 @@ public class DefaultLoginRegisterServiceTest {
     void shouldProvideParameter_whenUserLogout() {
         UUID sessionId = UUID.randomUUID();
         when(jwtService.extractSessionId(any())).thenReturn(sessionId.toString());
-        when(refreshTokenRepository.revokeCurrentSession(any(),any())).thenReturn(1);
+        when(refreshTokenRepository.revokeCurrentSession(any(), any())).thenReturn(1);
         doNothing().when(redisTokenService).disableAccessToken("access-token");
         loginRegisterService.logout("test@test.com", "access-token");
         verify(refreshTokenRepository, times(1)).revokeCurrentSession("test@test.com", sessionId);
@@ -237,7 +228,7 @@ public class DefaultLoginRegisterServiceTest {
         when(passwordEncoder.matches(any(), any())).thenReturn(false);
         ChangePasswordDTO changePasswordDTO = new ChangePasswordDTO("oldPassword", "newPassword");
         assertThrows(BadCredentialsException.class, () -> loginRegisterService.changePassword(changePasswordDTO, "test@test.com", "access-token"));
-       verify(auditLogEventProducer, times(1)).auditLogEvent(any(SecurityEvent.class));
+        verify(outboxService, times(1)).createOutboxEvent(any(SecurityEvent.class));
         verify(userRepository, never()).save(any(User.class));
 
 
@@ -251,7 +242,7 @@ public class DefaultLoginRegisterServiceTest {
         when(refreshTokenRepository.revokeAllExceptCurrent(any(), any())).thenReturn(2);
         ChangePasswordDTO changePasswordDTO = new ChangePasswordDTO("oldPassword", "newPassword");
         loginRegisterService.changePassword(changePasswordDTO, "test@test.com", "access-token");
-        verify(auditLogEventProducer, times(1)).auditLogEvent(any(SecurityEvent.class));
+        verify(outboxService, times(1)).createOutboxEvent(any(SecurityEvent.class));
 
     }
 
@@ -263,7 +254,7 @@ public class DefaultLoginRegisterServiceTest {
         when(refreshTokenRepository.revokeAllExceptCurrent(any(), any())).thenReturn(2);
         ChangePasswordDTO changePasswordDTO = new ChangePasswordDTO("oldPassword", "newPassword");
         loginRegisterService.changePassword(changePasswordDTO, "test@test.com", "access-token");
-        verify(auditLogEventProducer, times(1)).auditLogEvent(any(SecurityEvent.class));
+        verify(outboxService, times(1)).createOutboxEvent(any(SecurityEvent.class));
         verify(userRepository, times(1)).save(any(User.class));
 
     }

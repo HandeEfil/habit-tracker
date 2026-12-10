@@ -17,6 +17,11 @@ spec:
         - name: auth
           image: user-service:dev
           imagePullPolicy: IfNotPresent
+          startupProbe:
+            tcpSocket:
+              port: 8084
+            periodSeconds: 5
+            failureThreshold: 36   # 5 sn x 36 = 180 sn'ye kadar bekler
           ports:
             - containerPort: 8084
           envFrom:
