@@ -10,14 +10,12 @@ import com.handegunaydin.habit_tracker.exception.UserBlockedException;
 import com.handegunaydin.habit_tracker.factory.SecurityEventFactory;
 import com.handegunaydin.habit_tracker.jwt.JwtService;
 import com.handegunaydin.habit_tracker.mapper.UserMapper;
-import com.handegunaydin.habit_tracker.producer.AuditLogEventProducer;
 import com.handegunaydin.habit_tracker.repository.RefreshTokenRepository;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
 import com.handegunaydin.habit_tracker.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -38,12 +36,12 @@ public class DefaultLoginRegisterService implements LoginRegisterService {
     private final LoginAttemptService loginAttemptService;
     private final AuthService authService;
     private final RedisTokenService redisTokenService;
+    private final OutboxService outboxService;
     private final RefreshTokenRepository refreshTokenRepository;
-    private final AuditLogEventProducer auditLogEventProducer;
-    private final ChannelDistributorEventProducer channelDistributorEventProducer;
 
 
     @Override
+    @Transactional
     public UserRegisterResponseDTO register(UserRegisterDTO registerRequest) {
         if (userRepository.existsByMail(registerRequest.mail())) {
             throw new EmailAlreadyExistsException(registerRequest.mail());
@@ -51,12 +49,12 @@ public class DefaultLoginRegisterService implements LoginRegisterService {
         User userModel = userMapper.toEntity(registerRequest);
         userModel.setEncodedPassword(passwordEncoder.encode(registerRequest.password()));
         userRepository.save(userModel);
-        channelDistributorEventProducer.publishChannelDistributorEvent(new ChannelDistributorDomainEvent(registerRequest.allowedChannels(),
-                NotificationType.WELCOME,
+        ChannelDistributorDomainEvent domainEvent = new ChannelDistributorDomainEvent(registerRequest.allowedChannels(),
                 new UserRegisterEvent(registerRequest.name(),
                         registerRequest.mail(),
                         NotificationType.WELCOME, UUID.randomUUID()),
-                UUID.randomUUID()));
+                UUID.randomUUID());
+        outboxService.createOutboxEvent(domainEvent);
         return userMapper.toResponse(userModel);
     }
 
@@ -107,12 +105,12 @@ public class DefaultLoginRegisterService implements LoginRegisterService {
         User byEmail = userRepository.findByMail(mail).orElseThrow(() -> new BadCredentialsException("invalid.credentials"));
         String sessionId = jwtService.extractSessionId(accessToken);
         if (!passwordEncoder.matches(changePasswordDTO.oldPassword(), byEmail.getEncodedPassword())) {
-              auditLogEventProducer.auditLogEvent(SecurityEventFactory.create(mail, SecurityEventType.PASSWORD_CHANGED, null, null, null));
+            outboxService.createOutboxEvent(SecurityEventFactory.create(mail, SecurityEventType.PASSWORD_CHANGED, null, null, null));
             throw new BadCredentialsException("invalid.credentials");
         }
         refreshTokenRepository.revokeAllExceptCurrent(mail, UUID.fromString(sessionId));
         byEmail.setEncodedPassword(passwordEncoder.encode(changePasswordDTO.newPassword()));
-        auditLogEventProducer.auditLogEvent(SecurityEventFactory.create(mail, SecurityEventType.PASSWORD_CHANGED, null, null, null));
+        outboxService.createOutboxEvent(SecurityEventFactory.create(mail, SecurityEventType.PASSWORD_CHANGED, null, null, null));
         userRepository.save(byEmail);
     }
 

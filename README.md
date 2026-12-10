@@ -101,7 +101,7 @@ in-app notifications, Redis for lockout tracking and token state.
 - Kubernetes manifests for all services and dependencies (Kafka UI included)
 - Integration tests using Testcontainers
 
-Detailed auth flow documentation lives in [`docs/auth`](docs/auth).
+Detailed auth flow documentation lives in [`docs/auth`](user-service/docs/auth).
 
 ---
 

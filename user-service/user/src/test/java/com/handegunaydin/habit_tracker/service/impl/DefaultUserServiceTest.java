@@ -5,18 +5,15 @@ import com.handegunaydin.habit_tracker.dto.UserProfileDTO;
 import com.handegunaydin.habit_tracker.entity.User;
 import com.handegunaydin.habit_tracker.exception.UserNotFoundException;
 import com.handegunaydin.habit_tracker.mapper.UserProfileMapper;
-import com.handegunaydin.habit_tracker.producer.AuditLogEventProducer;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
+import com.handegunaydin.habit_tracker.service.OutboxService;
 import org.jspecify.annotations.Nullable;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 
@@ -40,13 +37,10 @@ public class DefaultUserServiceTest {
     @Mock
     private UserProfileMapper userProfileMapper;
     @Mock
-    private AuditLogEventProducer auditLogEventProducer;
+    private OutboxService outboxService;
     @InjectMocks
     private DefaultUserService defaultUserService;
-    @BeforeEach
-    void setUp() {
-        ReflectionTestUtils.setField(auditLogEventProducer,"topic","test-topic");
-    }
+
     @Test
     void getUserDetails_whenUserExists_returnsProfileDTO() {
         User user = getTestUser();
@@ -76,7 +70,7 @@ public class DefaultUserServiceTest {
     void updateUser_whenUserExists_publishesProfileUpdatedEvent() {
 
         successfullUpdate();
-        verify(auditLogEventProducer, times(1)).auditLogEvent(any(SecurityEvent.class));
+        verify(outboxService, times(1)).createOutboxEvent(any(SecurityEvent.class));
 
     }
 
@@ -91,7 +85,7 @@ public class DefaultUserServiceTest {
     void updateUser_whenUserNotFound_doesNotPublishEvent() {
         when(userRepository.findByMail("test@test.com")).thenReturn(Optional.empty());
         assertThrows(UserNotFoundException.class, () -> defaultUserService.updateUser(createProfileDto(getTestUser())));
-        verify(auditLogEventProducer, never()).auditLogEvent(any(SecurityEvent.class));
+        verify(outboxService, never()).createOutboxEvent(any(SecurityEvent.class));
     }
 
 
@@ -111,7 +105,7 @@ public class DefaultUserServiceTest {
         User updatedUser = getTestUser();
         updatedUser.setName("Test Updated");
         updatedUser.setBirthDate(null);
-        doNothing().when(auditLogEventProducer).auditLogEvent(any());
+        doNothing().when(outboxService).createOutboxEvent(any(SecurityEvent.class));
         when(userRepository.findByMail("test@test.com")).thenReturn(Optional.of(user));
         when(userProfileMapper.toResponse(user)).thenReturn(expectedProfileDTO);
         when(userProfileMapper.toResponse(updatedUser)).thenReturn(updatedProfileDTO);

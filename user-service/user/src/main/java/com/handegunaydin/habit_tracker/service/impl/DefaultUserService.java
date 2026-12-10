@@ -6,12 +6,12 @@ import com.handegunaydin.habit_tracker.enums.SecurityEventType;
 import com.handegunaydin.habit_tracker.exception.UserNotFoundException;
 import com.handegunaydin.habit_tracker.factory.SecurityEventFactory;
 import com.handegunaydin.habit_tracker.mapper.UserProfileMapper;
-import com.handegunaydin.habit_tracker.producer.AuditLogEventProducer;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
+import com.handegunaydin.habit_tracker.service.OutboxService;
 import com.handegunaydin.habit_tracker.service.UserService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -20,7 +20,7 @@ import java.util.List;
 public class DefaultUserService implements UserService {
     private final UserRepository userRepository;
     private final UserProfileMapper userProfileMapper;
-    private final AuditLogEventProducer auditLogEventProducer;
+    private final OutboxService outboxService;
 
     @Override
     public UserProfileDTO getUserDetails(String email) {
@@ -35,12 +35,13 @@ public class DefaultUserService implements UserService {
     }
 
     @Override
+    @Transactional
     public UserProfileDTO updateUser(UserProfileDTO profileDTO) {
         User user = userRepository.findByMail(profileDTO.mail()).orElseThrow(() -> new UserNotFoundException("user.not.found", null));
         UserProfileDTO userProfileDTO = userProfileMapper.toResponse(user);
         User updatedUser = userRepository.save(userProfileMapper.updateEntityFromDto(profileDTO, user));
         UserProfileDTO updatedProfileDTO = userProfileMapper.toResponse(updatedUser);
-           auditLogEventProducer.auditLogEvent(SecurityEventFactory.create(userProfileDTO.mail(), SecurityEventType.PROFILE_UPDATED, userProfileDTO, updatedProfileDTO, null));
+        outboxService.createOutboxEvent(SecurityEventFactory.create(userProfileDTO.mail(), SecurityEventType.PROFILE_UPDATED, userProfileDTO, updatedProfileDTO, null));
         return updatedProfileDTO;
     }
 }
