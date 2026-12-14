@@ -7,22 +7,14 @@ import com.handegunaydin.habit_tracker.enums.NotificationChannelType;
 import com.handegunaydin.habit_tracker.enums.NotificationType;
 import com.handegunaydin.habit_tracker.enums.OutboxEventType;
 import com.handegunaydin.habit_tracker.enums.OutboxStatus;
-import com.handegunaydin.habit_tracker.registry.OutboxHandlerRegistry;
 import com.handegunaydin.habit_tracker.repository.OutboxEventRepository;
-import com.handegunaydin.habit_tracker.service.impl.ChannelDistributorEventHandler;
-import com.handegunaydin.habit_tracker.service.impl.SecurityEventHandler;
 import com.redis.testcontainers.RedisContainer;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.SpringBootConfiguration;
-import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
-import org.springframework.boot.persistence.autoconfigure.EntityScan;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.context.annotation.Import;
-import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -68,6 +60,7 @@ public class OutboxEventPublishingJobIntegrationTest {
 
     @BeforeEach
     public void setUp(){
+        ReflectionTestUtils.setField(outboxEventPublishingJob, "batchSize", 5);
         outboxEventRepository.deleteAll();
     }
     @Test

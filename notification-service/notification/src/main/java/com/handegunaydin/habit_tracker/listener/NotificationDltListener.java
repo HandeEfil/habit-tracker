@@ -48,7 +48,7 @@ public class NotificationDltListener {
         }else {
 
             DeadLetter deadLetter = new DeadLetter();
-            deadLetter.setOriginalTopic(topic);
+            deadLetter.setEventId(eventId);
             deadLetter.setOriginalTopic(originalTopic);
             deadLetter.setOriginalOffset(originalOffset);
             deadLetter.setOriginalPartition(originalPartition);

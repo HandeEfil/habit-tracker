@@ -8,6 +8,7 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -18,8 +19,8 @@ public class DefaultChangeDetectorTest {
     private DefaultChangeDetector changeDetector;
 
     @Test
-    void changeDetector_whenDifferentClasses_returnsEmptyMap () {
-        Map<String, Map<String, Object>> changeDetectorMap = changeDetector.changeDetector(new SecurityEvent("test@test.com",
+    void changeDetector_whenDifferentClasses_returnsEmptyMap() {
+        Map<String, Map<String, Object>> changeDetectorMap = changeDetector.changeDetector(new SecurityEvent(UUID.randomUUID(), "test@test.com",
                 SecurityEventType.ACCOUNT_LOCKED, null, null, null, null, null), new Object());
 
         assertTrue(changeDetectorMap.isEmpty());
@@ -27,12 +28,13 @@ public class DefaultChangeDetectorTest {
     }
 
     @Test
-    void changeDetector_whenNoFieldsDiffer_returnsEmptyMap(){
+    void changeDetector_whenNoFieldsDiffer_returnsEmptyMap() {
+        UUID eventId = UUID.randomUUID();
         Map<String, Map<String, Object>> changeDetectorMap = changeDetector.changeDetector(
-                new SecurityEvent("test@test.com",
-                SecurityEventType.ACCOUNT_LOCKED, null, null, null, null, null),
-  new SecurityEvent("test@test.com",
-                SecurityEventType.ACCOUNT_LOCKED, null, null, null, null, null));
+                new SecurityEvent(eventId, "test@test.com",
+                        SecurityEventType.ACCOUNT_LOCKED, null, null, null, null, null),
+                new SecurityEvent(eventId, "test@test.com",
+                        SecurityEventType.ACCOUNT_LOCKED, null, null, null, null, null));
 
         assertTrue(changeDetectorMap.isEmpty());
 
@@ -40,10 +42,11 @@ public class DefaultChangeDetectorTest {
 
     @Test
     void changeDetector_whenFieldsDiffer_returnsOldAndNewValues() {
+        UUID eventId = UUID.randomUUID();
         Map<String, Map<String, Object>> changeDetectorMap = changeDetector.changeDetector(
-                new SecurityEvent("test@test.com",
+                new SecurityEvent(eventId, "test@test.com",
                         SecurityEventType.ACCOUNT_LOCKED, "ip1", "mobile", null, null, null),
-                new SecurityEvent("test12@test.com",
+                new SecurityEvent(eventId, "test12@test.com",
                         SecurityEventType.ACCOUNT_LOCKED, "ip2", null, null, new Object(), null));
 
         assertTrue(changeDetectorMap.size() == 4);

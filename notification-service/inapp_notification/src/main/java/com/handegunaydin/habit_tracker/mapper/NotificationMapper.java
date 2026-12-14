@@ -30,9 +30,11 @@ public interface NotificationMapper {
 
 
     @Mapping(source = "mail", target = "recipient")
+    @Mapping(source = "UUID", target = "eventId")
     RegisterEventNotification toNotification(UserRegisterEvent event);
 
     @Mapping(source = "mail", target = "recipient")
+    @Mapping(source = "UUID", target = "eventId")
     FailedLoginEventNotification toNotification(UserFailedLoginAttemptEvent event);
 
 
