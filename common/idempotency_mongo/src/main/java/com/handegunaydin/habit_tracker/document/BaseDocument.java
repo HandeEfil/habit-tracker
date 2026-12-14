@@ -1,4 +1,4 @@
-package com.handegunaydin.habit_tracker.entity;
+package com.handegunaydin.habit_tracker.document;
 
 import org.springframework.data.annotation.CreatedBy;
 import org.springframework.data.annotation.CreatedDate;

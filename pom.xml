@@ -32,6 +32,8 @@
         <module>common/common-web</module>
         <module>common/audit_events</module>
         <module>user-service/outbox</module>
+        <module>common/idempotency_jpa</module>
+        <module>common/idempotency_mongo</module>
     </modules>
     <scm>
         <connection/>

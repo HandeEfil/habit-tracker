@@ -8,6 +8,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.Map;
+import java.util.UUID;
 
 @Component
 public class SecurityEventFactory {
@@ -24,7 +25,7 @@ public class SecurityEventFactory {
             userAgent = httpServletRequest.getHeader(UA_HEADER);
         }
 
-        return new SecurityEvent(mail, eventType, ip, userAgent, source, target, metaData);
+        return new SecurityEvent(UUID.randomUUID(), mail, eventType, ip, userAgent, source, target, metaData);
     }
 
 

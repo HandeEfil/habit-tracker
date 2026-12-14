@@ -12,5 +12,7 @@ import java.util.UUID;
 public interface NotificationRepository extends MongoRepository<Notification, UUID> {
     List<Notification> findByRecipient(String recipient);
 
+    List<Notification> findByEventId(UUID eventId);
+
     Optional<Notification> findByPublicIdAndRecipient(UUID id, String mail);
 }

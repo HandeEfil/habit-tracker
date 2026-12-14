@@ -7,7 +7,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 @Document(collection = "notification_failed_log")
 @Getter
 @Setter
-public class NotificationFailedLog extends BaseDocument {
+public class NotificationFailedLog extends EventLog {
     String domainEventString;
 
 

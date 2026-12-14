@@ -9,6 +9,7 @@ import com.handegunaydin.habit_tracker.service.NotificationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.util.CollectionUtils;
 
 import java.util.List;
 import java.util.Optional;
@@ -24,6 +25,9 @@ public class DefaultNotificationService implements NotificationService {
 
     @Override
     public void createNotification(DomainEvent event) {
+        if (!CollectionUtils.isEmpty(notificationRepository.findByEventId(event.getUUID()))) {
+            return;
+        }
         Notification notification = notificationMapper.fromEvent(event);
         notification.setMessage(notificationMessageResolver.resolveMessage(event));
         notificationRepository.save(notification);
