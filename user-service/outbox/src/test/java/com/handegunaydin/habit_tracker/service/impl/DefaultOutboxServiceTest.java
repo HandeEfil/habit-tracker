@@ -1,6 +1,6 @@
 package com.handegunaydin.habit_tracker.service.impl;
 
-import com.handegunaydin.habit_tracker.dto.DomainEvent;
+import com.handegunaydin.habit_tracker.dto.ChannelDistributorDomainEvent;
 import com.handegunaydin.habit_tracker.dto.SecurityEvent;
 import com.handegunaydin.habit_tracker.entity.OutboxEvent;
 import com.handegunaydin.habit_tracker.enums.OutboxEventType;
@@ -31,7 +31,7 @@ public class DefaultOutboxServiceTest {
 
     @Test
     void createOutboxEvent_ShouldSaveEventWithChannelDistributorType_WhenDomainEventIsGiven() {
-        DomainEvent event = mock(DomainEvent.class);
+        ChannelDistributorDomainEvent event = mock(ChannelDistributorDomainEvent.class);
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         when(objectMapper.writeValueAsString(any())).thenReturn("json_event");
         defaultOutboxService.createOutboxEvent(event);
@@ -61,7 +61,7 @@ public class DefaultOutboxServiceTest {
         ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
         when(objectMapper.writeValueAsString(any())).thenThrow(IllegalStateException.class);
         assertThrows(IllegalStateException.class, () -> defaultOutboxService.createOutboxEvent(event));
-        verify(outboxEventRepository,never()).save(any());
+        verify(outboxEventRepository, never()).save(any());
 
     }
 }

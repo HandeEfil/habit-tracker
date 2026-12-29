@@ -1,5 +1,6 @@
 package com.handegunaydin.habit_tracker.exception;
 
+import com.handegunaydin.habit_tracker.dto.MessageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.MessageSource;
 import org.springframework.context.i18n.LocaleContextHolder;
@@ -48,6 +49,13 @@ public class AuthExceptionHandler {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .body(Map.of("error", "user_blocked", "message", messageSource.getMessage(ex.getUserBlockedMsg(), ex.getArgs(), LocaleContextHolder.getLocale())));
     }
+
+    @ExceptionHandler(TooManyRequestsException.class)
+    public ResponseEntity<MessageResponse> handleTooManyRequests(TooManyRequestsException ex) {
+        return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                .body(new MessageResponse(messageSource.getMessage(ex.getErrMsg(), ex.getArgs(), LocaleContextHolder.getLocale())));
+    }
+
     @ExceptionHandler(UserNotFoundException.class)
     public ResponseEntity<Map<String, String>> handleUserBlockedException(UserNotFoundException ex) {
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)

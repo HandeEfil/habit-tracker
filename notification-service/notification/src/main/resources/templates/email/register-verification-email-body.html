@@ -1,0 +1,9 @@
+<html xmlns:th="http://www.thymeleaf.org">
+...
+<p>Merhaba <span th:text="${userName}">Kullanıcı</span>,</p>
+
+<a th:href="${verificationLink}">Hesabımı Doğrula</a>
+
+<p th:text="${verificationLink}">link</p>
+
+<p>Bu link <span th:text="${expireHours}">24</span> saatine kadar geçerlidir.</p>

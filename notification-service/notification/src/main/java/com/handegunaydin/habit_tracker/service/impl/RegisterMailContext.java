@@ -24,7 +24,7 @@ public class RegisterMailContext extends EmailContext {
     }
 
     @Override
-    public Object getType() {
+    public Class<?> getType() {
         return UserRegisterEvent.class;
     }
 

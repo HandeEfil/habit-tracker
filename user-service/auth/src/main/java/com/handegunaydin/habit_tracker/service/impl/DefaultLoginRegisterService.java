@@ -3,15 +3,16 @@ package com.handegunaydin.habit_tracker.service.impl;
 
 import com.handegunaydin.habit_tracker.dto.*;
 import com.handegunaydin.habit_tracker.entity.User;
-import com.handegunaydin.habit_tracker.enums.NotificationType;
+import com.handegunaydin.habit_tracker.entity.VerificationToken;
 import com.handegunaydin.habit_tracker.enums.SecurityEventType;
-import com.handegunaydin.habit_tracker.exception.EmailAlreadyExistsException;
+import com.handegunaydin.habit_tracker.exception.TooManyRequestsException;
 import com.handegunaydin.habit_tracker.exception.UserBlockedException;
 import com.handegunaydin.habit_tracker.factory.SecurityEventFactory;
 import com.handegunaydin.habit_tracker.jwt.JwtService;
 import com.handegunaydin.habit_tracker.mapper.UserMapper;
 import com.handegunaydin.habit_tracker.repository.RefreshTokenRepository;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
+import com.handegunaydin.habit_tracker.repository.VerificationTokenRepository;
 import com.handegunaydin.habit_tracker.service.*;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +22,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -38,24 +40,55 @@ public class DefaultLoginRegisterService implements LoginRegisterService {
     private final RedisTokenService redisTokenService;
     private final OutboxService outboxService;
     private final RefreshTokenRepository refreshTokenRepository;
+    private final VerificationService verificationService;
+    private final VerificationTokenRepository verificationTokenRepository;
 
 
     @Override
     @Transactional
-    public UserRegisterResponseDTO register(UserRegisterDTO registerRequest) {
-        if (userRepository.existsByMail(registerRequest.mail())) {
-            throw new EmailAlreadyExistsException(registerRequest.mail());
+    public void register(UserRegisterDTO registerRequest) {
+        if (!loginAttemptService.tryAcquireRegisterCooldown(registerRequest.mail())) {
+            throw new TooManyRequestsException("user.email.toomanyrequests", registerRequest.mail());
         }
-        User userModel = userMapper.toEntity(registerRequest);
-        userModel.setEncodedPassword(passwordEncoder.encode(registerRequest.password()));
-        userRepository.save(userModel);
-        ChannelDistributorDomainEvent domainEvent = new ChannelDistributorDomainEvent(registerRequest.allowedChannels(),
-                new UserRegisterEvent(registerRequest.name(),
-                        registerRequest.mail(),
-                        NotificationType.WELCOME, UUID.randomUUID()),
+        Optional<User> existingUser = userRepository.findByMail(registerRequest.mail());
+        if (!existingUser.isPresent()) {
+            User userModel = userMapper.toEntity(registerRequest);
+            userModel.setEncodedPassword(passwordEncoder.encode(registerRequest.password()));
+            userRepository.save(userModel);
+            verificationService.createVerificationToken(userModel);
+        } else if (!existingUser.get().isEnabled()) {
+            User user = existingUser.get();
+            user.setEncodedPassword(passwordEncoder.encode(registerRequest.password()));
+            userRepository.save(user);
+            verificationService.revokeExistingTokens(user);
+            verificationService.createVerificationToken(user);
+        } else {
+            User user = existingUser.get();
+            outboxService.createOutboxEvent(new ChannelDistributorDomainEvent(user.getAllowedChannels(), new RegisterAttemptEvent(user.getName(), user.getMail(), UUID.randomUUID()), UUID.randomUUID()));
+        }
+
+    }
+
+    @Override
+    @Transactional
+    public void verifyRegister(RegisterVerifyDTO registerVerifyDTO) {
+        if (verificationService.revokeToken(registerVerifyDTO.rawToken()) < 1) {
+            throw new BadCredentialsException("Invalid token");
+        }
+        Optional<VerificationToken> verificationToken = verificationService.getVerificationToken(registerVerifyDTO.rawToken());
+
+        User user = verificationToken.orElseThrow().getUser();
+        if (!passwordEncoder.matches(registerVerifyDTO.password(), user.getEncodedPassword())) {
+            throw new BadCredentialsException("Invalid credentials");
+        }
+        ChannelDistributorDomainEvent domainEvent = new ChannelDistributorDomainEvent(user.getAllowedChannels(),
+                new UserRegisterEvent(user.getName(),
+                        user.getMail(),
+                        UUID.randomUUID()),
                 UUID.randomUUID());
+        user.setEnabled(true);
+        userRepository.save(user);
         outboxService.createOutboxEvent(domainEvent);
-        return userMapper.toResponse(userModel);
     }
 
     @Override

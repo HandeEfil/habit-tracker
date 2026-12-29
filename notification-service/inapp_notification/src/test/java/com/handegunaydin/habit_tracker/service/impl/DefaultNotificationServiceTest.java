@@ -43,7 +43,7 @@ public class DefaultNotificationServiceTest {
     void createNotification_shouldMapResolveMessageAndSave() {
         when(notificationRepository.findByEventId(any())).thenReturn(Collections.EMPTY_LIST);
         ArgumentCaptor<FailedLoginEventNotification> captor = ArgumentCaptor.forClass(FailedLoginEventNotification.class);
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", UUID.randomUUID());
         FailedLoginEventNotification notification = new FailedLoginEventNotification();
         when(notificationMapper.fromEvent(userFailedLoginAttemptEvent)).thenReturn(notification);
         when(notificationMessageResolver.resolveMessage(userFailedLoginAttemptEvent)).thenReturn("resolved-message");
@@ -54,7 +54,7 @@ public class DefaultNotificationServiceTest {
     @Test
     void createNotification_ifMessageResolverThrows_shouldNotSave() {//log with audit.
         when(notificationRepository.findByEventId(any())).thenReturn(Collections.EMPTY_LIST);
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", UUID.randomUUID());
         FailedLoginEventNotification notification = new FailedLoginEventNotification();
         when(notificationMapper.fromEvent(userFailedLoginAttemptEvent)).thenReturn(notification);
         when(notificationMessageResolver.resolveMessage(userFailedLoginAttemptEvent)).thenThrow(new NoSuchMessageException("no such element"));
@@ -65,7 +65,7 @@ public class DefaultNotificationServiceTest {
     @Test
     void createNotification_whenEventAlreadyExists_shouldNotSave() {
         when(notificationRepository.findByEventId(any())).thenReturn(List.of(new FailedLoginEventNotification()));
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", UUID.randomUUID());
         notificationService.createNotification(userFailedLoginAttemptEvent);
         verify(notificationMapper, never()).fromEvent(userFailedLoginAttemptEvent);
     }

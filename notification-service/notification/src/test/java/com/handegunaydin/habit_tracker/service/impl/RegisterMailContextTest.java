@@ -23,7 +23,7 @@ public class RegisterMailContextTest {
 
     @Test
     void resolve_ShouldSetToAndUsernameVariables() {
-        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", NotificationType.WELCOME, UUID.randomUUID());
+        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", UUID.randomUUID());
         Context registerContext = registerMailContext.resolve(event);
         assertEquals("test@test.com", registerContext.getVariable("to"));
         assertEquals("test", registerContext.getVariable("username"));

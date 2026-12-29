@@ -2,18 +2,16 @@ package com.handegunaydin.habit_tracker.service.impl;
 
 import com.handegunaydin.habit_tracker.dto.*;
 import com.handegunaydin.habit_tracker.entity.User;
+import com.handegunaydin.habit_tracker.entity.VerificationToken;
 import com.handegunaydin.habit_tracker.enums.NotificationChannelType;
-import com.handegunaydin.habit_tracker.enums.NotificationType;
-import com.handegunaydin.habit_tracker.exception.EmailAlreadyExistsException;
+import com.handegunaydin.habit_tracker.enums.TokenType;
+import com.handegunaydin.habit_tracker.exception.TooManyRequestsException;
 import com.handegunaydin.habit_tracker.exception.UserBlockedException;
 import com.handegunaydin.habit_tracker.jwt.JwtService;
 import com.handegunaydin.habit_tracker.mapper.UserMapper;
 import com.handegunaydin.habit_tracker.repository.RefreshTokenRepository;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
-import com.handegunaydin.habit_tracker.service.AuthService;
-import com.handegunaydin.habit_tracker.service.LoginAttemptService;
-import com.handegunaydin.habit_tracker.service.OutboxService;
-import com.handegunaydin.habit_tracker.service.RedisTokenService;
+import com.handegunaydin.habit_tracker.service.*;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -56,84 +54,141 @@ public class DefaultLoginRegisterServiceTest {
     private RedisTokenService redisTokenService;
     @Mock
     private OutboxService outboxService;
+    @Mock
+    private VerificationService verificationService;
 
     @InjectMocks
     private DefaultLoginRegisterService loginRegisterService;
 
 
     // Register tests
+
     @Test
-    void shouldThrowException_whenEmailAlreadyExists() {
+    void register_shouldThrowException_whenCooldownAlreadyAcquired() {
         UserRegisterDTO userRegisterDTO = new UserRegisterDTO("Test",
                 "Test123.",
                 "test@test.com",
                 "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), LocalDate.now().minusYears(18)
         );
-        when(userRepository.existsByMail("test@test.com")).thenReturn(true);
 
-        assertThrows(EmailAlreadyExistsException.class, () -> loginRegisterService.register(userRegisterDTO));
+        when(loginAttemptService.tryAcquireRegisterCooldown("test@test.com")).thenReturn(false);
+        assertThrows(TooManyRequestsException.class, () -> loginRegisterService.register(userRegisterDTO));
+    }
+
+    @Test
+    void register_shouldCreateVerificationToken_whenNewUserRegistered() {
+        UserRegisterDTO userRegisterDTO = new UserRegisterDTO("Test",
+                "Test123.",
+                "test@test.com",
+                "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), LocalDate.now().minusYears(18)
+        );
+        User userMock = new User();
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+
+        when(loginAttemptService.tryAcquireRegisterCooldown("test@test.com")).thenReturn(true);
+        when(userRepository.findByMail("test@test.com")).thenReturn(Optional.empty());
+        when(userMapper.toEntity(userRegisterDTO)).thenReturn(userMock);
+        when(passwordEncoder.encode(any())).thenReturn("new-pass-hash");
+        when(userRepository.save(userMock)).thenReturn(userMock);
+        loginRegisterService.register(userRegisterDTO);
+        verify(verificationService, times(1)).createVerificationToken(userMock);
+        verify(userRepository).save(captor.capture());
+        assertEquals("new-pass-hash", captor.getValue().getEncodedPassword());
 
     }
 
     @Test
-    void shouldReturnSuccess_whenEmailIsUnique() {
+    void register_shouldUpdatePassword_whenEmailAlreadyExists() {
         UserRegisterDTO userRegisterDTO = new UserRegisterDTO("Test",
                 "Test123.",
                 "test@test.com",
                 "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), LocalDate.now().minusYears(18)
         );
-        when(userRepository.existsByMail("test@test.com")).thenReturn(false);
-        when(passwordEncoder.encode("Test123.")).thenReturn("hashed_pass");
-        User savedUser = new User();
-        savedUser.setMail("test@test.com");
-        when(userMapper.toEntity(userRegisterDTO)).thenReturn(savedUser);
-        when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(userMapper.toResponse(any(User.class))).thenReturn(new UserRegisterResponseDTO("Test",
-                "test@test.com",
-                "5555555555", LocalDate.now().minusYears(18)));
-        assertEquals(new UserRegisterResponseDTO("Test",
-                "test@test.com",
-                "5555555555", LocalDate.now().minusYears(18)), loginRegisterService.register(userRegisterDTO));
 
-        verify(userRepository, times(1)).existsByMail(any(String.class));
-    }
+        User userMock = new User();
+        userMock.setEncodedPassword("old-pass-encoded");
+        ArgumentCaptor<User> passCaptor = ArgumentCaptor.forClass(User.class);
 
-    @Test
-    void shouldPublishWelcomeNotificationEvent_whenUserRegistrationIsSuccessful() {
-        UserRegisterDTO userRegisterDTO = new UserRegisterDTO("Test",
-                "Test123.",
-                "test@test.com",
-                "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), LocalDate.now().minusYears(18)
-        );
-        when(userRepository.existsByMail("test@test.com")).thenReturn(false);
-        when(passwordEncoder.encode("Test123.")).thenReturn("hashed_pass");
-        User savedUser = new User();
-        savedUser.setMail("test@test.com");
-        when(userMapper.toEntity(userRegisterDTO)).thenReturn(savedUser);
-        when(userRepository.save(any(User.class))).thenReturn(savedUser);
-        when(userMapper.toResponse(any(User.class))).thenReturn(new UserRegisterResponseDTO("Test",
-                "test@test.com",
-                "5555555555", LocalDate.now().minusYears(18)));
-        ArgumentCaptor<DomainEvent> captor = ArgumentCaptor.forClass(DomainEvent.class);
+        when(loginAttemptService.tryAcquireRegisterCooldown("test@test.com")).thenReturn(true);
+        when(userRepository.findByMail("test@test.com")).thenReturn(Optional.of(userMock));
+        when(passwordEncoder.encode(userRegisterDTO.password())).thenReturn("new-pass-encoded");
+
         loginRegisterService.register(userRegisterDTO);
 
-        verify(outboxService).createOutboxEvent(captor.capture());
-        DomainEvent value = captor.getValue();
-        assertEquals(NotificationType.WELCOME, value.getEventNotificationType());
+        verify(userRepository).save(passCaptor.capture());
+        verify(verificationService, times(1)).revokeExistingTokens(userMock);
+        verify(verificationService, times(1)).createVerificationToken(userMock);
+        assertEquals("new-pass-encoded", passCaptor.getValue().getEncodedPassword());
+
     }
 
     @Test
-    void shouldNotCall_whenEmailIsNotUnique() {
+    void register_shouldSaveOutboxEvent_whenUserIsAlreadyActive() {
         UserRegisterDTO userRegisterDTO = new UserRegisterDTO("Test",
                 "Test123.",
                 "test@test.com",
-                "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL),
-                LocalDate.now().minusYears(18)
+                "5555555555", List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), LocalDate.now().minusYears(18)
         );
-        when(userRepository.existsByMail("test@test.com")).thenReturn(true);
-        assertThrows(EmailAlreadyExistsException.class, () -> loginRegisterService.register(userRegisterDTO));
+        User userMock = new User();
+        userMock.setEncodedPassword("old-pass-encoded");
+        userMock.setEnabled(true);
+        ArgumentCaptor<User> passCaptor = ArgumentCaptor.forClass(User.class);
+
+        when(loginAttemptService.tryAcquireRegisterCooldown("test@test.com")).thenReturn(true);
+        when(userRepository.findByMail("test@test.com")).thenReturn(Optional.of(userMock));
+
+        loginRegisterService.register(userRegisterDTO);
+
+        verify(outboxService, times(1)).createOutboxEvent(any(ChannelDistributorDomainEvent.class));
         verify(userRepository, never()).save(any(User.class));
+        verify(verificationService, never()).createVerificationToken(any(User.class));
+
     }
+
+    //register verify
+
+    @Test
+    void verifyRegister_shouldThrowException_WhenTokenInvalid() {
+        RegisterVerifyDTO registerVerifyDTO = new RegisterVerifyDTO("raw_token", "password");
+        when(verificationService.revokeToken(registerVerifyDTO.rawToken())).thenReturn(0);
+        assertThrows(BadCredentialsException.class, () -> loginRegisterService.verifyRegister(registerVerifyDTO));
+    }
+
+    @Test
+    void verifyRegister_shouldThrowException_WhenPasswordMismatch() {
+        User user = mock(User.class);
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenHash("raw_token_hashed");
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(user);
+        RegisterVerifyDTO registerVerifyDTO = new RegisterVerifyDTO("raw_token", "password");
+        when(verificationService.revokeToken(registerVerifyDTO.rawToken())).thenReturn(1);
+        when(verificationService.getVerificationToken(registerVerifyDTO.rawToken())).thenReturn(Optional.of(verificationToken));
+        when(passwordEncoder.matches(registerVerifyDTO.password(), user.getEncodedPassword())).thenReturn(false);
+        assertThrows(BadCredentialsException.class, () -> loginRegisterService.verifyRegister(registerVerifyDTO));
+        verify(userRepository, never()).save(any());
+        verify(outboxService, never()).createOutboxEvent(any(ChannelDistributorDomainEvent.class));
+    }
+
+
+    @Test
+    void verifyRegister_shouldSaveEventExpireToken_WhenPasswordMatch() {
+        User user = mock(User.class);
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenHash("raw_token_hashed");
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(user);
+        RegisterVerifyDTO registerVerifyDTO = new RegisterVerifyDTO("raw_token", "password");
+        when(verificationService.revokeToken(registerVerifyDTO.rawToken())).thenReturn(1);
+        when(verificationService.getVerificationToken(registerVerifyDTO.rawToken())).thenReturn(Optional.of(verificationToken));
+        when(passwordEncoder.matches(registerVerifyDTO.password(), user.getEncodedPassword())).thenReturn(true);
+
+        loginRegisterService.verifyRegister(registerVerifyDTO);
+
+        verify(outboxService, times(1)).createOutboxEvent(any(ChannelDistributorDomainEvent.class));
+        verify(userRepository, times(1)).save(any());
+    }
+
 
     //login Tests
 

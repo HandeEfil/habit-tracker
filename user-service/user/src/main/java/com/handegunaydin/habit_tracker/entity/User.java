@@ -38,7 +38,7 @@ public class User extends Item {
     private List<NotificationChannelType> allowedChannels;
 
     @Column
-    private boolean enabled = true;
+    private boolean enabled = false;
 
     @ElementCollection
     @Enumerated(EnumType.STRING)

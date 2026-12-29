@@ -1,7 +1,6 @@
 package com.handegunaydin.habit_tracker.service.impl;
 
 import com.handegunaydin.habit_tracker.dto.UserFailedLoginAttemptEvent;
-import com.handegunaydin.habit_tracker.enums.NotificationType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,7 +26,7 @@ public class NotificationMessageResolverTest {
 
     @Test
     void resolveMessage_ShouldReturnMessageFromMessageSource() {
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID());
         notificationMessageResolver.resolveMessage(userFailedLoginAttemptEvent);
         verify(messageSource).getMessage("notification.security_alert.message", null, null);
 
@@ -35,7 +34,7 @@ public class NotificationMessageResolverTest {
 
     @Test
     void resolveMessage_ShouldThrowNoSuchMessageException_WhenKeyIsMissing() {
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID());
         when(messageSource.getMessage("notification.security_alert.message", null, null)).thenThrow(new NoSuchMessageException("error"));
         assertThrows(NoSuchMessageException.class, () -> notificationMessageResolver.resolveMessage(userFailedLoginAttemptEvent));
 

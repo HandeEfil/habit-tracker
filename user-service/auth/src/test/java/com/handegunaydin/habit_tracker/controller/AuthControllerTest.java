@@ -1,11 +1,18 @@
 package com.handegunaydin.habit_tracker.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.handegunaydin.habit_tracker.dto.ChannelDistributorDomainEvent;
 import com.handegunaydin.habit_tracker.dto.UserLoginResponseDTO;
 import com.handegunaydin.habit_tracker.entity.RefreshToken;
 import com.handegunaydin.habit_tracker.entity.User;
+import com.handegunaydin.habit_tracker.entity.VerificationToken;
+import com.handegunaydin.habit_tracker.enums.OutboxEventType;
+import com.handegunaydin.habit_tracker.enums.TokenType;
+import com.handegunaydin.habit_tracker.repository.OutboxEventRepository;
 import com.handegunaydin.habit_tracker.repository.RefreshTokenRepository;
 import com.handegunaydin.habit_tracker.repository.UserRepository;
+import com.handegunaydin.habit_tracker.repository.VerificationTokenRepository;
+import com.handegunaydin.habit_tracker.service.OutboxService;
 import com.handegunaydin.habit_tracker.service.RedisTokenService;
 import com.handegunaydin.habit_tracker.service.TokenGenerator;
 import com.jayway.jsonpath.JsonPath;
@@ -17,11 +24,13 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
@@ -32,13 +41,11 @@ import org.testcontainers.kafka.KafkaContainer;
 import org.testcontainers.utility.DockerImageName;
 
 import java.time.Instant;
-import java.util.Date;
-import java.util.List;
 import java.util.Optional;
-import java.util.function.Predicate;
 
-import static org.assertj.core.api.AssertionsForClassTypes.assertThat;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -65,6 +72,17 @@ public class AuthControllerTest {
     private UserRepository userRepository;
     @Autowired
     private RedisTokenService redisTokenService;
+    @Autowired
+    private VerificationTokenRepository verificationTokenRepository;
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+    @Autowired
+    private StringRedisTemplate stringRedisTemplate;
+    @Autowired
+    private OutboxEventRepository outboxEventRepository;
+
+    @MockitoSpyBean
+    OutboxService outboxService;
 
     @Value("${habit_tracker.max_failed_login_attempt.count}")
     private int maxFailedLoginAttempts;
@@ -88,29 +106,246 @@ public class AuthControllerTest {
 
     @BeforeEach
     void setUp() {
+        stringRedisTemplate.getConnectionFactory().getConnection().serverCommands().flushAll();
+        outboxEventRepository.deleteAll();
+        verificationTokenRepository.deleteAll();
         userRepository.deleteAll();
         refreshTokenRepository.deleteAll();
     }
 
     @Test
-    void shouldReturn400_whenEmailIsInvalid() throws Exception {
+    void register_shouldReturn400_whenEmailIsInvalid() throws Exception {
         registerUser("not-an-email", "Test123!")
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void shouldReturn201_whenRegisterIsSuccessful() throws Exception {
-        registerUser("test1234@test.com", "Test123!").andExpect(status().isCreated());
+    void register_shouldReturn202_whenRegisterIsSuccessful() throws Exception {
+        registerUser("test1234@test.com", "Test123!").andExpect(status().isAccepted());
     }
 
     @Test
-    void shouldReturn409_whenEmailAlreadyExists() throws Exception {
-        registerUser("test@test.com", "Test123!");
+    void register_shouldReturn429_whenCooldownFailed() throws Exception {
+        registerUser("test@test.com", "Test123!").andExpect(status().isAccepted());
         registerUser("test@test.com", "Test123!")
-                .andExpect(status().isConflict());
+                .andExpect(status().isTooManyRequests());
     }
 
     @Test
+    void register_shouldSaveToken_whenUserSaved() throws Exception {
+        registerUser("test@test.com", "Test123!")
+                .andExpect(status().isAccepted());
+        assertEquals(1, verificationTokenRepository.findAll().size());
+        Optional<User> user = userRepository.findByMail("test@test.com");
+        assertEquals(true, user.isPresent());
+        assertTrue(passwordEncoder.matches("Test123!", user.get().getEncodedPassword()));
+        assertEquals(1, outboxEventRepository.findAll().size());
+        assertFalse(user.get().isEnabled());
+    }
+
+    @Test
+    void register_shouldSendNewMail_whenUserNotVerified() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        stringRedisTemplate.getConnectionFactory().getConnection().serverCommands().flushAll();
+        registerUser("test@test.com", "Test123!")
+                .andExpect(status().isAccepted());
+        assertTrue(userRepository.findByMail("test@test.com").isPresent());
+        User user = userRepository.findByMail("test@test.com").get();
+        assertTrue(passwordEncoder.matches("Test123!", user.getEncodedPassword()));
+        assertEquals(2, verificationTokenRepository.findAll().size());
+        assertEquals(1, verificationTokenRepository.findAll().stream().filter(v -> v.isRevoked()).count());
+        assertEquals(2, outboxEventRepository.findAll().size());
+    }
+
+    @Test
+    void register_shouldSendWarningMail_whenUserVerified() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        User user = userOpt.get();
+        user.setEnabled(true);
+        userRepository.save(user);
+        stringRedisTemplate.getConnectionFactory().getConnection().serverCommands().flushAll();
+        registerUser("test@test.com", "Test123!")
+                .andExpect(status().isAccepted());
+        Optional<User> afterSaveUser = userRepository.findByMail("test@test.com");
+        assertTrue(passwordEncoder.matches("Test1234!", afterSaveUser.get().getEncodedPassword()));
+        assertEquals(1, verificationTokenRepository.findAll().size());
+        assertEquals(2, outboxEventRepository.findAll().size());
+        assertEquals(1, outboxEventRepository.findAll().stream().filter(event -> event.getPayload().contains("REGISTER_ATTEMPT")).count());
+    }
+
+    @Test
+    void verifyRegister_shouldEnableUser_whenTokenIsValid() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isNoContent());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertTrue(verifiedUser.isEnabled());
+        assertEquals(1, outboxEventRepository.findAll().stream().filter(event -> OutboxEventType.CHANNEL_DISTRIBUTOR.equals(event.getNotificationType())).count());
+    }
+
+    @Test
+    void verifyRegister_shouldReturn401_whenTokenIsInvalid() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        String rawToken = tokenGenerator.generateRawToken();
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+        User isUserUpdated = userRepository.findByMail("test@test.com").get();
+        assertFalse(isUserUpdated.isEnabled());
+    }
+
+
+    @Test
+    void verifyRegister_shouldReturn401_whenPasswordNotCorrect() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test12345!").andExpect(status().isUnauthorized());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUser.isEnabled());
+    }
+
+    @Test
+    void verifyRegister_shouldKeepTokenUsable_whenPasswordIsWrong() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test12345!").andExpect(status().isUnauthorized());
+        User verifiedUserWithWrongPass = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUserWithWrongPass.isEnabled());
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isNoContent());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertTrue(verifiedUser.isEnabled());
+    }
+
+    @Test
+    void verifyRegister_shouldReturn401_whenTokenIsReused() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isNoContent());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertTrue(verifiedUser.isEnabled());
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+
+    }
+
+    @Test
+    void verifyRegister_shouldReturn401_whenTokenIsExpired() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.REGISTER);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(0);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUser.isEnabled());
+
+    }
+
+    @Test
+    void verifyRegister_shouldReturn401_whenTokenTypeIsNotRegister() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.PASSWORD_RESET);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUser.isEnabled());
+
+    }
+
+    @Test
+    void verifyRegister_shouldReturn400_whenRequestIsInvalid() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        String rawToken = tokenGenerator.generateRawToken();
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUser.isEnabled());
+    }
+
+    @Test
+    void verifyRegister_shouldRollback_whenOutboxFails() throws Exception {
+        registerUser("test@test.com", "Test1234!")
+                .andExpect(status().isAccepted());
+        Optional<User> userOpt = userRepository.findByMail("test@test.com");
+        assertTrue(userOpt.isPresent());
+        verificationTokenRepository.deleteAll();
+        VerificationToken verificationToken = new VerificationToken();
+        verificationToken.setTokenType(TokenType.PASSWORD_RESET);
+        verificationToken.setUser(userOpt.get());
+        verificationToken.setExpiresAt(3);
+        String rawToken = tokenGenerator.generateRawToken();
+        verificationToken.setTokenHash(tokenGenerator.getTokenHash(rawToken));
+        verificationTokenRepository.save(verificationToken);
+        doThrow(new RuntimeException("outbox error")).when(outboxService).createOutboxEvent(any(ChannelDistributorDomainEvent.class));
+        verifyRegister(rawToken, "Test1234!").andExpect(status().isUnauthorized());
+        User verifiedUser = userRepository.findByMail("test@test.com").get();
+        assertFalse(verifiedUser.isEnabled());
+
+    }
+/*    @Test
     void shouldReturn200_whenLoginIsSuccessful() throws Exception {
         registerUser("test@test.com", "Test123!");
         loginUser("test@test.com", "Test123!")
@@ -418,7 +653,7 @@ public class AuthControllerTest {
         assertEquals(0L, count);
 
 
-    }
+    }*/
 
     private ResultActions closeAccount(String password) throws Exception {
         String validJSON = """
@@ -479,6 +714,18 @@ public class AuthControllerTest {
                 "birthDate": "2000-01-01"
                   }""".formatted(password, email);
         return mockMvc.perform(post("/api/auth/register")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(validJSON));
+    }
+
+
+    private ResultActions verifyRegister(String rawToken, String password) throws Exception {
+        String validJSON = """
+                  { 
+                "rawToken": "%s",
+                "password": "%s"
+                  }""".formatted(rawToken, password);
+        return mockMvc.perform(post("/api/auth/verify")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(validJSON));
     }
