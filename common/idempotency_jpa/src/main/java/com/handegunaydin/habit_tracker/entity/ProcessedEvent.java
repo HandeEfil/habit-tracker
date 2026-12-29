@@ -4,19 +4,17 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-@Table(name = "processed_events")
+import java.time.Instant;
+
+@Table(name = "processed_event")
 @Entity
 @Getter
 @Setter
 public class ProcessedEvent extends Item{
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long ID;
+    @EmbeddedId
+    private ProcessedEventId processedEventId;
+
     @Column
-    private String eventId;
-    @Column
-    private String consumerName;
-    @Column
-    private String processedAt;
+    private Instant processedAt;
 }

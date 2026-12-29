@@ -19,6 +19,10 @@ import java.util.UUID;
         @JsonSubTypes.Type(
                 value = UserRegisterEvent.class,
                 name = "REGISTER"
+        ),
+        @JsonSubTypes.Type(
+                value = RegisterAttemptEvent.class,
+                name = "REGISTER_ATTEMPT"
         )
 })
 public interface DomainEvent {

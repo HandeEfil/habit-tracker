@@ -34,14 +34,14 @@ public class MailListenerTest {
 
     @Test
     void mailSender_whenEventAlreadyProcessed_shouldNotSendMail() {
-        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", NotificationType.WELCOME, UUID.randomUUID());
+        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", UUID.randomUUID());
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(0);
         mailListener.mailSender(event);
         verify(emailResolver, never()).resolve(any());
     }
     @Test
     void mailSender_ShouldPassParametersCorrectly() {
-        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", NotificationType.WELCOME, UUID.randomUUID());
+        UserRegisterEvent event = new UserRegisterEvent("test", "test@test.com", UUID.randomUUID());
         EmailMessage message = mock(EmailMessage.class);
         when(emailResolver.resolve(event)).thenReturn(message);
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(1);

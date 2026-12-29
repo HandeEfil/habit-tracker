@@ -16,13 +16,13 @@ public class UserController {
         this.userService = userService;
     }
 
-    @PreAuthorize("hasRole('CUSTOMER') and @defaultUserSecurityService.isOwner(#id, authentication.name)" )
+    @PreAuthorize("hasRole('CUSTOMER') and @defaultUserSecurityService.isOwner(#id, authentication.name)")
     @GetMapping("/{id}")
     public ResponseEntity<UserProfileDTO> getUserDetails(@PathVariable String id) {
         return ResponseEntity.ok(userService.getUserDetails(id));
 
     }
-    @PreAuthorize("hasRole('CUSTOMER') and @defaultUserSecurityService.isOwner(#profileDTO.mail(), authentication.name)" )
+    @PreAuthorize("hasRole('CUSTOMER') and @defaultUserSecurityService.isOwner(#profileDTO.mail(), authentication.name)")
     @PutMapping("/update")
     public ResponseEntity<UserProfileDTO> getUserDetails(@Valid @RequestBody UserProfileDTO profileDTO) {
         return ResponseEntity.ok(userService.updateUser(profileDTO));

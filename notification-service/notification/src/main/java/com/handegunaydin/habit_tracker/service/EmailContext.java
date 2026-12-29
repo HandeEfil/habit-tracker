@@ -14,7 +14,7 @@ public abstract class EmailContext<T extends DomainEvent> {
 
     public abstract String getSubject();
 
-    public abstract Object getType();
+    public abstract Class<?> getType();
 
 
     public Context resolveContext(T object) {

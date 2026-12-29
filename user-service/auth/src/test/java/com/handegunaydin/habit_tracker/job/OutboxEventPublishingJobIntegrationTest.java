@@ -4,7 +4,6 @@ import com.handegunaydin.habit_tracker.dto.ChannelDistributorDomainEvent;
 import com.handegunaydin.habit_tracker.dto.UserFailedLoginAttemptEvent;
 import com.handegunaydin.habit_tracker.entity.OutboxEvent;
 import com.handegunaydin.habit_tracker.enums.NotificationChannelType;
-import com.handegunaydin.habit_tracker.enums.NotificationType;
 import com.handegunaydin.habit_tracker.enums.OutboxEventType;
 import com.handegunaydin.habit_tracker.enums.OutboxStatus;
 import com.handegunaydin.habit_tracker.repository.OutboxEventRepository;
@@ -59,20 +58,21 @@ public class OutboxEventPublishingJobIntegrationTest {
     private ObjectMapper objectMapper;
 
     @BeforeEach
-    public void setUp(){
+    public void setUp() {
         ReflectionTestUtils.setField(outboxEventPublishingJob, "batchSize", 5);
         outboxEventRepository.deleteAll();
     }
+
     @Test
     void publishesPendingEvent_marksItAsPublished() {
         OutboxEvent outboxEvent = new OutboxEvent();
         outboxEvent.setStatus(OutboxStatus.PENDING);
         outboxEvent.setNotificationType(OutboxEventType.CHANNEL_DISTRIBUTOR);
         outboxEvent.setPublishedDate(Instant.now());
-        outboxEvent.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP,NotificationChannelType.EMAIL),new UserFailedLoginAttemptEvent("test","test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID()), UUID.randomUUID())));
+        outboxEvent.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID()), UUID.randomUUID())));
         outboxEventRepository.save(outboxEvent);
         outboxEventPublishingJob.publish();
-        assertEquals(OutboxStatus.PUBLISHED,outboxEventRepository.findAll().get(0).getStatus());
+        assertEquals(OutboxStatus.PUBLISHED, outboxEventRepository.findAll().get(0).getStatus());
     }
 
     @Test
@@ -83,9 +83,10 @@ public class OutboxEventPublishingJobIntegrationTest {
         outboxEvent.setPublishedDate(Instant.now());
         outboxEventRepository.save(outboxEvent);
         outboxEventPublishingJob.publish();
-        assertEquals(1,outboxEventRepository.findAll().get(0).getRetryCount());
+        assertEquals(1, outboxEventRepository.findAll().get(0).getRetryCount());
 
     }
+
     @Test
     void eventAtMaxRetry_isNotPickedUp() {
         OutboxEvent outboxEvent = new OutboxEvent();
@@ -96,10 +97,11 @@ public class OutboxEventPublishingJobIntegrationTest {
         outboxEventPublishingJob.publish();
         outboxEventPublishingJob.publish();
         outboxEventPublishingJob.publish();
-        assertEquals(3,outboxEventRepository.findAll().get(0).getRetryCount());
-        assertEquals(0,outboxEventRepository.findEventsToBePublished(3,3).size());
+        assertEquals(3, outboxEventRepository.findAll().get(0).getRetryCount());
+        assertEquals(0, outboxEventRepository.findEventsToBePublished(3, 3).size());
 
     }
+
     @Test
     void handlerThrows_doesNotStopOtherEventsInBatch() {
         OutboxEvent outboxEvent = new OutboxEvent();
@@ -111,14 +113,15 @@ public class OutboxEventPublishingJobIntegrationTest {
         outboxEvent1.setStatus(OutboxStatus.PENDING);
         outboxEvent1.setNotificationType(OutboxEventType.CHANNEL_DISTRIBUTOR);
         outboxEvent1.setPublishedDate(Instant.now());
-        outboxEvent1.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP,NotificationChannelType.EMAIL),new UserFailedLoginAttemptEvent("test","test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID()), UUID.randomUUID())));
+        outboxEvent1.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID()), UUID.randomUUID())));
         outboxEventRepository.save(outboxEvent1);
         outboxEventPublishingJob.publish();
         outboxEventPublishingJob.publish();
         outboxEventPublishingJob.publish();
-        assertEquals(1,outboxEventRepository.findAll().stream().filter( e -> OutboxStatus.PENDING.equals(e.getStatus())).count());
+        assertEquals(1, outboxEventRepository.findAll().stream().filter(e -> OutboxStatus.PENDING.equals(e.getStatus())).count());
 
     }
+
     @Test
     void failedEventSucceedsOnNextRun_becomesPublished() {
         OutboxEvent outboxEvent = new OutboxEvent();
@@ -127,13 +130,13 @@ public class OutboxEventPublishingJobIntegrationTest {
         outboxEvent.setPublishedDate(Instant.now());
         outboxEventRepository.save(outboxEvent);
         outboxEventPublishingJob.publish();
-        assertEquals(1,outboxEventRepository.findAll().getFirst().getRetryCount());
-        OutboxEvent reload =outboxEventRepository.findById(outboxEvent.getId()).get();
-        reload.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP,NotificationChannelType.EMAIL),new UserFailedLoginAttemptEvent("test","test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID()), UUID.randomUUID())));
+        assertEquals(1, outboxEventRepository.findAll().getFirst().getRetryCount());
+        OutboxEvent reload = outboxEventRepository.findById(outboxEvent.getId()).get();
+        reload.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID()), UUID.randomUUID())));
         outboxEventRepository.save(reload);
         outboxEventPublishingJob.publish();
-        assertEquals(OutboxStatus.PUBLISHED,outboxEventRepository.findAll().getFirst().getStatus());
-        assertEquals(1,outboxEventRepository.findAll().stream().findFirst().get().getRetryCount());
+        assertEquals(OutboxStatus.PUBLISHED, outboxEventRepository.findAll().getFirst().getStatus());
+        assertEquals(1, outboxEventRepository.findAll().stream().findFirst().get().getRetryCount());
     }
 
     @Test
@@ -142,17 +145,17 @@ public class OutboxEventPublishingJobIntegrationTest {
         OutboxEvent outboxEvent = new OutboxEvent();
         outboxEvent.setStatus(OutboxStatus.PENDING);
         outboxEvent.setNotificationType(OutboxEventType.CHANNEL_DISTRIBUTOR);
-        outboxEvent.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP,NotificationChannelType.EMAIL),new UserFailedLoginAttemptEvent("test","test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID()), UUID.randomUUID())));
+        outboxEvent.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID()), UUID.randomUUID())));
         outboxEvent.setPublishedDate(Instant.now());
         outboxEventRepository.save(outboxEvent);
         OutboxEvent outboxEvent1 = new OutboxEvent();
         outboxEvent1.setStatus(OutboxStatus.PENDING);
         outboxEvent1.setNotificationType(OutboxEventType.CHANNEL_DISTRIBUTOR);
         outboxEvent1.setPublishedDate(Instant.now());
-        outboxEvent1.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP,NotificationChannelType.EMAIL),new UserFailedLoginAttemptEvent("test","test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID()), UUID.randomUUID())));
+        outboxEvent1.setPayload(objectMapper.writeValueAsString(new ChannelDistributorDomainEvent<>(List.of(NotificationChannelType.INAPP, NotificationChannelType.EMAIL), new UserFailedLoginAttemptEvent("test", "test@test.com", UUID.randomUUID()), UUID.randomUUID())));
         outboxEventRepository.save(outboxEvent1);
         outboxEventPublishingJob.publish();
-        assertEquals(1,outboxEventRepository.findAll().stream().filter( e -> OutboxStatus.PENDING.equals(e.getStatus())).count());
+        assertEquals(1, outboxEventRepository.findAll().stream().filter(e -> OutboxStatus.PENDING.equals(e.getStatus())).count());
     }
 
 

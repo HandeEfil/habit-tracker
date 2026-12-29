@@ -6,7 +6,7 @@ import jakarta.validation.Valid;
 
 public interface LoginRegisterService {
 
-    UserRegisterResponseDTO register(UserRegisterDTO user);
+    void register(UserRegisterDTO user);
 
     UserLoginResponseDTO login(UserLoginDTO user);
 
@@ -21,4 +21,6 @@ public interface LoginRegisterService {
     void resetPassword(String name);
 
     void resetPasswordRequest(String name);
+
+    void verifyRegister(RegisterVerifyDTO rawToken);
 }

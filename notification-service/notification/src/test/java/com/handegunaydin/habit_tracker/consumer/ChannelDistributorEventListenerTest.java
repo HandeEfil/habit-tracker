@@ -49,7 +49,7 @@ public class ChannelDistributorEventListenerTest {
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(1);
         ArgumentCaptor<List<NotificationChannelType>> captorChannels = ArgumentCaptor.forClass(List.class);
         ArgumentCaptor<NotificationType> captorNotification = ArgumentCaptor.forClass(NotificationType.class);
-        UserRegisterEvent registerEvent = new UserRegisterEvent(null,null, NotificationType.WELCOME,null);
+        UserRegisterEvent registerEvent = new UserRegisterEvent(null,null, null);
         ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(NotificationChannelType.EMAIL, NotificationChannelType.INAPP), registerEvent, UUID.randomUUID());
         channelDistributorEventListener.consumeChannelsToBeInform(event);
         verify(notificationChannelRepository).findNotificationChannelByEventTypeAndAllowedChannel(captorNotification.capture(), captorChannels.capture());
@@ -60,7 +60,7 @@ public class ChannelDistributorEventListenerTest {
     @Test
     void consume_whenEventAlreadyProcessed_shouldDoNothing() {
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(0);
-        UserRegisterEvent registerEvent = new UserRegisterEvent(null, null, NotificationType.WELCOME, UUID.randomUUID());
+        UserRegisterEvent registerEvent = new UserRegisterEvent(null, null, UUID.randomUUID());
         ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(), registerEvent, UUID.randomUUID());
         channelDistributorEventListener.consumeChannelsToBeInform(event);
         verify(notificationChannelRepository, never()).findNotificationChannelByEventTypeAndAllowedChannel(any(), any());
@@ -70,7 +70,7 @@ public class ChannelDistributorEventListenerTest {
     void consume_shouldSaveProcessedEventWithEventIdAndConsumerName() {
         ArgumentCaptor<String> captorEventId = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> captorConsumerName = ArgumentCaptor.forClass(String.class);
-        UserRegisterEvent registerEvent = new UserRegisterEvent(null, null, NotificationType.WELCOME, UUID.randomUUID());
+        UserRegisterEvent registerEvent = new UserRegisterEvent(null, null, UUID.randomUUID());
         UUID eventId = UUID.randomUUID();
         ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(), registerEvent, eventId);
         channelDistributorEventListener.consumeChannelsToBeInform(event);
@@ -84,7 +84,7 @@ public class ChannelDistributorEventListenerTest {
     @Test
     void consumeChannelsToBeInform_whenChannelIsEmpty_EventShouldNotTrigger() {
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(1);
-        UserRegisterEvent registerEvent = new UserRegisterEvent(null,null, NotificationType.WELCOME,null);
+        UserRegisterEvent registerEvent = new UserRegisterEvent(null,null, null);
         ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(),registerEvent, UUID.randomUUID());
         when(notificationChannelRepository.findNotificationChannelByEventTypeAndAllowedChannel(any(), any())).thenReturn(List.of());
         channelDistributorEventListener.consumeChannelsToBeInform(event);
@@ -95,7 +95,7 @@ public class ChannelDistributorEventListenerTest {
     @Test
     void consumeChannelsToBeInform_whenChannelIsNotEmpty_EventShouldTrigger() {
         when(processedEventService.saveProcessedEvent(any(), any())).thenReturn(1);
-        ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(NotificationChannelType.EMAIL, NotificationChannelType.INAPP), new UserFailedLoginAttemptEvent("Test", "test@test.com", NotificationType.WELCOME, UUID.randomUUID()), UUID.randomUUID());
+        ChannelDistributorDomainEvent event = new ChannelDistributorDomainEvent(List.of(NotificationChannelType.EMAIL, NotificationChannelType.INAPP), new UserFailedLoginAttemptEvent("Test", "test@test.com", UUID.randomUUID()), UUID.randomUUID());
         ArgumentCaptor<UserFailedLoginAttemptEvent> captorDataInapp = ArgumentCaptor.forClass(UserFailedLoginAttemptEvent.class);
         ArgumentCaptor<UserFailedLoginAttemptEvent> captorDataEmail = ArgumentCaptor.forClass(UserFailedLoginAttemptEvent.class);
         when(notificationChannelRepository.findNotificationChannelByEventTypeAndAllowedChannel(any(), any())).thenReturn(List.of(NotificationChannelType.EMAIL, NotificationChannelType.INAPP));

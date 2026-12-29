@@ -1,7 +1,6 @@
 package com.handegunaydin.habit_tracker.service.impl;
 
-import com.handegunaydin.habit_tracker.dto.DomainEvent;
-import com.handegunaydin.habit_tracker.dto.SecurityEvent;
+import com.handegunaydin.habit_tracker.dto.*;
 import com.handegunaydin.habit_tracker.entity.OutboxEvent;
 import com.handegunaydin.habit_tracker.enums.OutboxEventType;
 import com.handegunaydin.habit_tracker.enums.OutboxStatus;
@@ -18,7 +17,7 @@ public class DefaultOutboxService implements OutboxService {
     private final OutboxEventRepository outboxEventRepository;
 
     @Override
-    public void createOutboxEvent(DomainEvent event) {
+    public void createOutboxEvent(ChannelDistributorDomainEvent event) {
         OutboxEvent outboxEvent = new OutboxEvent();
         outboxEvent.setNotificationType(OutboxEventType.CHANNEL_DISTRIBUTOR);
         outboxEvent.setPayload(objectMapper.writeValueAsString(event));
@@ -31,6 +30,16 @@ public class DefaultOutboxService implements OutboxService {
         OutboxEvent outboxEvent = new OutboxEvent();
         outboxEvent.setNotificationType(OutboxEventType.SECURITY_AUDIT);
         outboxEvent.setPayload(objectMapper.writeValueAsString(securityEvent));
+        outboxEvent.setStatus(OutboxStatus.PENDING);
+        outboxEventRepository.save(outboxEvent);
+    }
+
+
+    @Override
+    public void createOutboxEvent(OutboxEventType outboxEventType, RegisterVerificationDomainEvent registerEvent) {
+        OutboxEvent outboxEvent = new OutboxEvent();
+        outboxEvent.setNotificationType(outboxEventType);
+        outboxEvent.setPayload(objectMapper.writeValueAsString(registerEvent));
         outboxEvent.setStatus(OutboxStatus.PENDING);
         outboxEventRepository.save(outboxEvent);
     }

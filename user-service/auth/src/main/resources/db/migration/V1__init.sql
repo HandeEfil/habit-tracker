@@ -21,7 +21,7 @@ create table users (
     mail             varchar(255) not null,
     mobile_number    varchar(255),
     birth_date       date,
-    enabled          BOOLEAN      not null,
+    enabled          BOOLEAN  default false   not null,
     created_at  timestamp(6) with time zone,
     updated_at  timestamp(6) with time zone,
     created_by  varchar(255),
@@ -42,7 +42,7 @@ create table outbox_events (
     retry_count INTEGER NOT NULL,
     constraint pk_outbox_event primary key (id),
     constraint chk_status check (status IN ('PUBLISHED','PENDING')),
-    constraint chk_notification_type check (notification_type IN ('SECURITY_AUDIT','CHANNEL_DISTRIBUTOR'))
+    constraint chk_notification_type check (notification_type IN ('SECURITY_AUDIT','CHANNEL_DISTRIBUTOR','REGISTER_VERIFICATION'))
 );
 
 create table user_allowed_channels (

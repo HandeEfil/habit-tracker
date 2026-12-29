@@ -61,7 +61,7 @@ public class DefaultEmailResolverTest {
 
     @Test
     void resolve_shouldReturnEmailMessageWithCorrectFromToSubjectAndBody() {
-        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", NotificationType.FAILED_LOGIN, UUID.randomUUID());
+        UserFailedLoginAttemptEvent userFailedLoginAttemptEvent = new UserFailedLoginAttemptEvent("Test", "test@test.com", UUID.randomUUID());
         when(emailContextFactory.getEmailContexts(userFailedLoginAttemptEvent)).thenReturn(emailContext);
         Context value = new Context();
         when(emailContext.resolveContext(userFailedLoginAttemptEvent)).thenReturn(value);

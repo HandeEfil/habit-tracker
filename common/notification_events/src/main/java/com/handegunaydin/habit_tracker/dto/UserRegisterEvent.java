@@ -7,13 +7,12 @@ import java.util.UUID;
 public record UserRegisterEvent(
         String name,
         String mail,
-        NotificationType notificationType,
         UUID event_id
 ) implements DomainEvent {
 
     @Override
     public NotificationType getEventNotificationType() {
-        return notificationType;
+        return NotificationType.WELCOME;
     }
 
     @Override

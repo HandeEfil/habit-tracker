@@ -12,4 +12,6 @@ public interface LoginAttemptService {
     void registerLockForAccount(String email);
 
     boolean IsAccountLocked(String email);
+
+    boolean tryAcquireRegisterCooldown(String mail);
 }

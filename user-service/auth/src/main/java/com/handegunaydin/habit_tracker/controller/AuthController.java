@@ -30,14 +30,29 @@ public class AuthController {
             summary = "Register a new user",
             description = "Creates a new user account."
     )
-    @ApiResponse(responseCode = "201", description = "User registered successfully")
-    @ApiResponse(responseCode = "400", description = "Invalid registration data")
+    @ApiResponse(responseCode = "202", description = "Request accepted, check your email")
+    @ApiResponse(responseCode = "400", description = "Accepts a registration request. Further instructions are sent by email.")
+    @ApiResponse(responseCode = "429", description = "Too many requests, retry later")
     @PostMapping("/register")
-    public ResponseEntity<UserRegisterResponseDTO> register(@Valid @RequestBody UserRegisterDTO registerRequest) {
+    public ResponseEntity<MessageResponse> register(@Valid @RequestBody UserRegisterDTO registerRequest) {
+        loginRegisterService.register(registerRequest);
         return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(loginRegisterService.register(registerRequest));
+                .status(HttpStatus.ACCEPTED)
+                .body(new MessageResponse("Please check your email to continue "));
+    }
 
+    @Operation(
+            summary = "Register a new user",
+            description = "Creates a new user account."
+    )
+    @ApiResponse(responseCode = "204", description = "User registered successfully")
+    @ApiResponse(responseCode = "400", description = "Invalid registration data")
+    @PostMapping("/verify")
+    public ResponseEntity verifyRegister(@Valid @RequestBody RegisterVerifyDTO registerVerifyDTO) {
+        loginRegisterService.verifyRegister(registerVerifyDTO);
+        return ResponseEntity
+                .status(HttpStatus.NO_CONTENT)
+                .build();
     }
 
     @PostMapping("/login")
@@ -65,22 +80,6 @@ public class AuthController {
                 .build();
     }
 
-    @PostMapping("/change-password")
-    @PreAuthorize("hasRole('CUSTOMER')")
-    public ResponseEntity changePassword(@Valid @RequestBody ChangePasswordDTO changePasswordDTO, Authentication authentication, HttpServletRequest request) {
-        String authHeader = request.getHeader("Authorization");
-        String accessToken = authHeader.substring(7);
-        loginRegisterService.changePassword(changePasswordDTO, authentication.getName(), accessToken);
-        return ResponseEntity.status(HttpStatus.OK).build();
-    }
-
-    @PostMapping("/reset-password")
-    public ResponseEntity resetPassword(Authentication authentication) {
-        loginRegisterService.resetPasswordRequest(authentication.getName());
-        return ResponseEntity
-                .status(HttpStatus.OK)
-                .build();
-    }
 
     @PostMapping(value = "/refresh")
     public ResponseEntity<TokenPairResponseDTO> refresh(@Valid @RequestBody RefreshTokenRequestDTO requestDTO) {

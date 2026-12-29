@@ -11,21 +11,22 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.util.Collections;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 public class EmailContextFactoryTest {
 
     @Mock
     private RegisterMailContext registerMailContext;
+    @Mock
+    private RegisterAttemptContext registerAttemptContext;
 
 
     @Test
     void getEmailContexts_shouldReturnContextMatchingEventType() {
-        when(registerMailContext.getType()).thenReturn(UserRegisterEvent.class);
+        doReturn(UserRegisterEvent.class).when(registerMailContext).getType();
         EmailContextFactory<DomainEvent> emailContextFactory = new EmailContextFactory<>(List.of(registerMailContext));
         EmailContext<DomainEvent> filteredContext = emailContextFactory.getEmailContexts(mock(UserRegisterEvent.class));
         assertEquals(registerMailContext, filteredContext);
@@ -43,6 +44,11 @@ public class EmailContextFactoryTest {
 
     @Test
     void constructor_shouldFailWhenTwoContextsHandleSameType() { //write later
+        doReturn(UserRegisterEvent.class).when(registerMailContext).getType();
+        doReturn(UserRegisterEvent.class).when(registerAttemptContext).getType();
+        assertThrows( IllegalStateException.class, () ->
+                new EmailContextFactory<>(List.of(registerMailContext,registerAttemptContext)));
+
 
     }
 

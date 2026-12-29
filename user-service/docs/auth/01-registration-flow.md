@@ -1,91 +1,78 @@
-# User Registration — Validation Rules
+# User Registration
 
 ## Overview
-
-Kullanıcı kayıt işlemi sırasında gönderilen veriler, Bean Validation anotasyonları ile doğrulanır.
-
-Geçersiz alanlar için ilgili validation mesaj anahtarları döndürülür.
-
-## Field Validations
-
-| Field          | Validation    | Description                                                                       | Error Message                                  |
-|----------------|---------------|-----------------------------------------------------------------------------------|------------------------------------------------|
-| `name`         | `@NotBlank`   | İsim alanı boş, null veya yalnızca whitespace olamaz.                             | `name.blank.error`                             |
-| `password`     | `@NotBlank`   | Şifre alanı boş bırakılamaz.                                                      | `password.blank.error`                         |
-| `password`     | `@Pattern`    | En az bir küçük harf, bir büyük harf, bir rakam ve bir özel karakter içermelidir. | `password.complexity.error`                    |
-| `mail`         | `@Email`      | E-posta adresi formatını doğrular.                                                | `mail.format.error`                            |
-| `mail`         | `@NotBlank`   | E-posta alanı boş bırakılamaz.                                                    | `mail.blank.error`                             |
-| `mobileNumber` | `@NotBlank`   | Telefon numarası boş bırakılamaz.                                                 | `number.blank.error`                           |
-| `mobileNumber` | `@Pattern`    | İsteğe bağlı `+` ile başlayabilir ve 10–15 rakam içermelidir.                     | `number.format.error`                          |
-| `birthDate`    | `@NotNull`    | Doğum tarihi zorunludur.                                                          | `birthDate.blank.error`                        |
-| `birthDate`    | `@Past`       | Doğum tarihi bugünden önce olmalıdır.                                             | `birthDate.past.error`                         |
-| `birthDate`    | `@MinimumAge` | Kullanıcının minimum yaş koşulunu sağlamasını kontrol eder.                       | Annotation'ın kendi konfigürasyonuna bağlıdır. |
-
-## Password Policy
-
-Password validation regex:
-
-`^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&#]).+$`
-
-Şifre aşağıdaki koşulları sağlamalıdır:
-
-- En az bir küçük harf (`a-z`)
-- En az bir büyük harf (`A-Z`)
-- En az bir rakam (`0-9`)
-- En az bir özel karakter (`@ $ ! % * ? & #`)
-
-## Mobile Number Format
-
-Mobile number validation regex:
-
-`^\\+?[0-9]{10,15}$`
-
-Kurallar:
-
-- Numara `+` ile başlayabilir, ancak zorunlu değildir.
-- `+` dışında yalnızca rakamlara izin verilir.
-- Toplam rakam sayısı 10 ile 15 arasında olmalıdır.
-- Boşluk, tire ve parantez gibi karakterler kabul edilmez.
-
-Examples:
-
-| Value               | Result  |
-|---------------------|---------|
-| `+905551234567`     | Valid   |
-| `905551234567`      | Valid   |
-| `5551234567`        | Valid   |
-| `+90 555 123 45 67` | Invalid |
-| `0555-123-45-67`    | Invalid |
-
-## Birth Date Validation
-
-Doğum tarihi üç ayrı kontrolle doğrulanır:
-
-1. `@NotNull`: Alanın gönderilmesi zorunludur.
-2. `@Past`: Tarih bugünden önce olmalıdır.
-3. `@MinimumAge`: Projede tanımlanan minimum yaş koşulu sağlanmalıdır.
-
-`@MinimumAge` özel bir validation anotasyonudur. Minimum yaş değeri ve hesaplama mantığı ilgili validator
-implementasyonunda tanımlanır.
-
-## Validation Summary
-
-Kayıt isteği, alanların tüm validation kurallarını sağlaması durumunda sonraki iş mantığına aktarılır.
-
-Validation kuralları kayıt DTO'su üzerinde uygulanır; kullanıcı kaydı, veritabanı işlemleri ve diğer iş kuralları ilgili
-servis katmanında yürütülür.
+Creates an inactive account and sends an activation email.
+The account becomes active after email verification.
 
 ## Register Flow
 
-- Gelen mail e ait kullanıcı var mı diye bakılır varsa hata atar.
-- Kullanıcının şifresi encode edilir.
-- Kaydedilir. UserDto döner. gelen request in büyük ölçüde benzeri şifre vb hariç.
+```mermaid
+flowchart TD
+    A[POST register] --> K{Is cooldown active for this mail?}
+    K -- Yes --> H[Do nothing retun 429]
+    K -- No -->B{Is mail already registered}
+    B -- Yes --> D{Is user active?}
+    B -- No --> C[Save user and save verification token and outbox event]
+    D -- Yes --> F[Save account already exists outbox event]
+    D -- No --> G[Revoke register tokens, create new token, save outbox event ]
+    C -.-> I[(Outbox table)]
+    G -.-> I
+    F -.-> I
+    F --> J[Return generic 202 response with MessageResponse]
+    G --> J
+    C --> J
+    I -.scheduled job.-> O[Kafka]
+    O -.consume.-> P{Event Type}
+    E -.in-app.-> X[Welcome notification]
+    E -.mail.-> W[Welcome mail]
+    P -.WELCOME.-> E{Notification Preferences}
+    P -.REGISTER_ATTEMPT.-> Q{Notification Preferences}
+    P -.REGISTER_VERIFICATION.-> R[Send Activation Email]
+    Q -.inn-app.-> S[Create in app notification]
+    Q -.email.-> T[Send warning email]
+    R -.clicks activation link.-> U[user enters password]
+    U --> V{Token and password valid?}
+    V -- Yes --> Y[Activate user mark token as used, save welcome outbox event, response status is 204]
+    Y -.WELCOME.-> I
+    V -- No --> Z[Return generic 401 response with MessageResponse]
+```
 
-## TODO
+## API
+POST /register
 
-Notification modülü tamamlandıktan sonra:
+| Status | Meaning |
+|---|---|
+| 202 | Request accepted, check your email |
+| 400 | Validation error |
+| 429 | Cooldown active, retry later |
 
-- [ ] Register akışına email verification eklenecek.
-    - [ ] 6 haneli doğrulama kodu oluşturulacak ve e-posta ile gönderilecek.
-    - [ ] E-posta adresinin sistemde kayıtlı olup olmadığı son kullanıcıya gösterilmeyecek.
-    - [ ] Doğrulama kodunun geçerlilik süresi ve tek kullanımlık olması sağlanacak.
+POST /verify
+
+| Status | Meaning                             |
+|--------|-------------------------------------|
+| 204    | No content, redirect to url from fe |
+| 400    | Validation error                    |
+| 401    | If authorization fails              |
+
+## Validation
+
+| Field | Rules | Error keys |
+|---|---|---|
+| name | Required | name.blank.error |
+| mail | Required, valid email | mail.blank.error, mail.format.error |
+| password | Required; at least 1 lowercase, 1 uppercase, 1 digit, 1 of @$!%*?&# | password.blank.error, password.complexity.error |
+| mobileNumber | Required; 10–15 digits, optional leading + | number.blank.error, number.format.error |
+| birthDate | Required, in the past, minimum age XX | birthDate.blank.error, birthDate.past.error |
+
+
+## Verification
+1. User opens the link from the email (valid for 24 hours).
+2. User enters the password on the verification page.
+3. Token must be unexpired, unused and not revoked; password must match.
+4. User is activated and the token is marked as used.
+
+## Design Decisions
+- Same response for all accepted requests, to prevent email enumeration.
+- Cooldown: one request per email every 3 minutes.
+- Only the token hash is stored in the verification token table.
+- Outbox + Kafka: emails are sent asynchronously and events are not lost.

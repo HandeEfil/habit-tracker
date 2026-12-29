@@ -7,14 +7,13 @@ import java.util.UUID;
 public record UserFailedLoginAttemptEvent(
         String name,
         String mail,
-        NotificationType notificationType,
         UUID uuid
 ) implements DomainEvent {
 
 
     @Override
     public NotificationType getEventNotificationType() {
-        return notificationType;
+        return NotificationType.FAILED_LOGIN;
     }
 
     @Override

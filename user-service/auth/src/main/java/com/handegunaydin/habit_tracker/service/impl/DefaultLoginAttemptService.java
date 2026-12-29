@@ -3,7 +3,6 @@ package com.handegunaydin.habit_tracker.service.impl;
 import com.handegunaydin.habit_tracker.dto.ChannelDistributorDomainEvent;
 import com.handegunaydin.habit_tracker.dto.UserFailedLoginAttemptEvent;
 import com.handegunaydin.habit_tracker.entity.User;
-import com.handegunaydin.habit_tracker.enums.NotificationType;
 import com.handegunaydin.habit_tracker.enums.SecurityEventType;
 import com.handegunaydin.habit_tracker.factory.SecurityEventFactory;
 import com.handegunaydin.habit_tracker.producer.AuditLogEventProducer;
@@ -31,12 +30,16 @@ public class DefaultLoginAttemptService implements LoginAttemptService {
 
     private final static String ATTEMPT_COUNT_KEY = "login-attempt";
     private final static String ACCOUNT_LOCKED_KEY = "lock-account";
+    private final static String COOLDOWN_REGISTER = "cooldown-register-account";
 
     @Value("${habit_tracker.max_failed_login_attempt.count}")
     private Integer maxAttempt;
 
     @Value("${habit_tracker.account.lock.duration}")
     private Integer lockDuration;
+
+    @Value("${habit_tracker.account.cooldown.duration}")
+    private Integer coolDownDuration;
 
 
     @Override
@@ -57,7 +60,6 @@ public class DefaultLoginAttemptService implements LoginAttemptService {
                 channelDistributorEventProducer.publishChannelDistributorEvent(new ChannelDistributorDomainEvent(user.getAllowedChannels(),
                         new UserFailedLoginAttemptEvent(user.getName(),
                                 user.getMail(),
-                                NotificationType.FAILED_LOGIN,
                                 UUID.randomUUID()),
                         UUID.randomUUID()));
                 registerLockForAccount(user.getMail());
@@ -68,14 +70,6 @@ public class DefaultLoginAttemptService implements LoginAttemptService {
 
         }
 
-    }
-
-    private void logUserLock(User user) {
-
-        Map<String, Object> metaData = new HashMap<>();
-        metaData.put("attempt-count", maxAttempt);
-        metaData.put("lock-duration", lockDuration);
-        auditLogEventProducer.auditLogEvent(SecurityEventFactory.create(user.getMail(), SecurityEventType.ACCOUNT_LOCKED, null, null, metaData));
     }
 
     @Override
@@ -116,4 +110,22 @@ public class DefaultLoginAttemptService implements LoginAttemptService {
             return false;
         }
     }
+
+    @Override
+    public boolean tryAcquireRegisterCooldown(String mail) {
+        return Boolean.TRUE.equals(stringRedisTemplate.opsForValue().setIfAbsent(
+                COOLDOWN_REGISTER + ":" + mail,
+                "cooldown",
+                Duration.ofMinutes(coolDownDuration)
+        ));
+    }
+
+    private void logUserLock(User user) {
+
+        Map<String, Object> metaData = new HashMap<>();
+        metaData.put("attempt-count", maxAttempt);
+        metaData.put("lock-duration", lockDuration);
+        auditLogEventProducer.auditLogEvent(SecurityEventFactory.create(user.getMail(), SecurityEventType.ACCOUNT_LOCKED, null, null, metaData));
+    }
+
 }

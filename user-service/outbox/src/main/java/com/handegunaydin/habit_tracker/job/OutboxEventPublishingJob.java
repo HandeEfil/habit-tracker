@@ -38,7 +38,7 @@ public class OutboxEventPublishingJob {
                 event.setStatus(OutboxStatus.PUBLISHED);
             } catch (Exception ex) {
                 event.setRetryCount(event.getRetryCount() + 1);
-                log.error("OutboxEventPublishingJob had an error for outbox event {} : {}",event.getId(), ex);
+                log.error("OutboxEventPublishingJob had an error for outbox event {} : ",event.getId(),ex);
             }finally {
                 outboxEventRepository.save(event);
             }

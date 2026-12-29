@@ -5,11 +5,13 @@ import io.swagger.v3.oas.annotations.servers.Server;
 import net.javacrumbs.shedlock.spring.annotation.EnableSchedulerLock;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 @OpenAPIDefinition(servers = @Server(url = "http://localhost:8080", description = "Gateway"))
 @SpringBootApplication
 @EnableScheduling
+@EnableJpaAuditing
 @EnableSchedulerLock(defaultLockAtMostFor = "10m")
 public class AuthApplication {
 

@@ -34,6 +34,7 @@ public class SecurityConfig {
                                         "/api/auth/login",
                                         "/api/auth/login/**",
                                         "/api/auth/refresh",
+                                        "/api/auth/verify",
                                         "/api/auth/refresh/**",
                                         "/swagger-ui/**", "/swagger-ui.html","/docs/**", "/v3/api-docs/**",
                                         "/actuator/**").permitAll()
